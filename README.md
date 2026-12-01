@@ -1,104 +1,179 @@
-# LAVRAPLAN — Etapa 6
+# LAVRAPLAN — Automatização do Plano Semanal de Lavra
 
-Evolução da Etapa 3 (fluxo Planejamento ↔ Operação) para uso como base de TCC: indicadores com fórmula explícita, Gantt planejado × realizado por período, Curva S, relatórios com exportação CSV, arquivamento de atividades e testes automatizados.
+Sistema web, desenvolvido em **Python e Django**, para acompanhar a execução do plano semanal de lavra de uma mina. Ele transforma o plano em um **Gantt visual**, atualizado a partir dos apontamentos diários da Operação e validados pelo Planejamento, e calcula os indicadores de aderência e cumprimento.
 
+## O problema
 
-## Novidades da Etapa 6
+O plano semanal de lavra nasce das metas mensais, que partem de premissas do orçamento: limite de capacidade de movimentação, quantidade de ROM direcionada para a UTM, capacidade da pilha de estéril, entre outras. Um dos indicadores que mede a eficiência do planejamento e da operação é a **aderência e cumprimento**: a capacidade da operação de executar o planejado, tanto em geometria quanto em movimentação.
 
-- **Histórico de replanejamento:** cada alteração nas datas de início/término registra período anterior, novo período, justificativa, usuário e data/hora. A justificativa é obrigatória nas alterações de período feitas pelo formulário, edição em tabela e atalhos de deslocamento.
-- **Indicadores de processo (janela móvel de 7 dias):** percentual de apontamentos registrados no próprio dia, tempo médio entre registro e validação, percentual devolvido, pendências com mais de 24 horas e atividades previstas para hoje sem apontamento.
-- **Fonte única para o avanço:** removida a edição manual do percentual/status pelo Planejamento. O avanço operacional exibido continua sendo alimentado pelo último apontamento aprovado. A rota antiga de edição foi mantida apenas para redirecionar e explicar a mudança.
-- **Administração:** histórico de replanejamento disponível em modo somente leitura no Django Admin.
+Para atingir as metas mensais, é preciso acompanhar e controlar as atividades todos os dias. Quando esse acompanhamento é manual e pouco visual, ficam difíceis:
 
-### Atenção sobre a migração
+- identificar atrasos;
+- atualizar o status das atividades;
+- integrar planejamento e operação;
+- reagir rapidamente aos desvios.
 
-O ZIP da Etapa 5 não continha a pasta `core/migrations/`. Antes de aplicar esta etapa, verifique se sua pasta local do projeto possui migrações anteriores. **Não apague o banco `db.sqlite3` nem as migrações existentes.** Se já houver migrações, copie-as e gere uma nova migração para `ActivityReschedule` com `python manage.py makemigrations core`, depois aplique `python manage.py migrate`. Se sua instalação local não tiver migrações, faça primeiro uma cópia do banco e peça uma conferência da situação antes de executar a migração inicial, pois o banco pode já conter tabelas criadas anteriormente.
+O LAVRAPLAN oferece uma ferramenta simples e padronizada que converte o plano semanal em um Gantt funcional, prático e atualizado a partir do que a operação realmente executou.
 
-## Novidades da Etapa 5 (apontamento)
+## Objetivos
 
-- **Apontar hoje** (`/atualizacoes/hoje/`): uma tela com todas as atividades em execução na data; a Operação preenche só o volume e envia tudo de uma vez. A conclusão é sugerida por (aprovado + volume do dia) ÷ planejado; linhas em branco e atividades já apontadas na data são ignoradas.
-- **Contexto no formulário individual**: ao escolher a atividade aparecem planejado total, média/dia, já aprovado, falta e último % aprovado, com botão para usar a sugestão de conclusão.
-- **Causa do desvio** (lista: chuva, quebra de equipamento, falta de frente, falta de operador, aguardando liberação, outro) e **gráfico de Pareto** em `/relatorios/`; a causa também sai no CSV.
-- Regras novas: conclusão menor que a última aprovada exige justificativa; alerta quando o acumulado passa de 110% do planejado.
-- Requer migração: `python manage.py makemigrations core` e `python manage.py migrate`.
+- Representar visualmente as atividades de lavra ao longo da semana.
+- Permitir a atualização rápida do andamento das atividades.
+- Mostrar claramente atrasos e o avanço esperado em relação ao realizado.
+- Ser de fácil utilização pela equipe de planejamento e de operação.
+- Usar apenas software livre.
 
-## Novidades da Etapa 4
+## Como o sistema funciona
 
-- **Indicadores** (`core/indicators.py`): planejado acumulado (distribuição linear), realizado (só apontamentos aprovados), **aderência** = Σ min(realizado; planejado) ÷ Σ planejado e **cumprimento** = Σ realizado ÷ Σ planejado. As fórmulas estão documentadas no topo do arquivo.
-- **Gantt** com navegação (7/14/30 dias), filtro por categoria, barra planejada, preenchimento de avanço e marcador de avanço esperado.
-- **Curva S** (acumulado planejado × realizado) em SVG, sem bibliotecas externas.
-- **Relatórios** (`/relatorios/`): por categoria e por atividade; exportação CSV dos apontamentos aprovados (perfil Planejamento).
-- **Atividades são arquivadas, não excluídas**: o histórico de apontamentos é preservado.
-- Progresso, status e volume realizado da atividade deixam de ser editáveis à mão: vêm dos apontamentos aprovados.
-- Novas validações: sem data futura; 'Concluída' exige 100%; devolução exige justificativa.
-- `SECRET_KEY`, `DEBUG` e `ALLOWED_HOSTS` podem vir de variáveis de ambiente (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`).
-- Correção: decimais com vírgula (pt-BR) quebravam o posicionamento das barras do Gantt.
+### Perfis de usuário
 
-## Testes
+| Perfil | O que faz |
+|---|---|
+| **Planejamento** | Cadastra, edita e arquiva atividades; replaneja datas; aprova ou devolve apontamentos; consulta relatórios e exporta CSV |
+| **Operação** | Registra os apontamentos diários e corrige os que foram devolvidos |
+| **Administrador** | Cria usuários e atribui os perfis pelo painel `/admin/` |
+
+Um mesmo usuário pode ter os dois perfis. Todo usuário autenticado consulta o dashboard e os relatórios.
+
+### Fluxo de trabalho
+
+1. O **Planejamento** cadastra cada atividade com categoria, local, responsável, período e volume planejado em toneladas.
+2. A **Operação** registra o apontamento diário: volume realizado, conclusão, status e, quando houver, a causa do desvio.
+3. O **Planejamento** analisa o apontamento: aprova ou devolve (a devolução exige motivo).
+4. Somente os apontamentos **aprovados** atualizam o volume realizado, o percentual e o status da atividade, e entram nos indicadores. Esses campos não são editados manualmente, o que mantém uma fonte única de verdade.
+
+## Funcionalidades
+
+### Gantt planejado × realizado
+- Barras por atividade ao longo do período, com visões de **7, 14 e 30 dias**.
+- Filtro por categoria: frente de lavra, transporte de ROM e disposição de estéril.
+- Preenchimento da barra com o avanço realizado e marcador do avanço esperado para hoje.
+- Cor por status: planejada, em andamento, concluída e atrasada. Uma atividade com prazo vencido e não concluída aparece como atrasada automaticamente.
+- Navegação entre períodos (anterior, hoje, próximo).
+
+### Apontamento diário
+- Tela **Apontar hoje**: lista as atividades em execução na data, e a Operação lança vários volumes de uma vez. A conclusão é sugerida por (aprovado + volume do dia) ÷ planejado.
+- Formulário individual com contexto da atividade: planejado total, média por dia, já aprovado, o que falta e último percentual aprovado.
+- **Causa do desvio**: chuva, quebra de equipamento, falta de frente, falta de operador, aguardando liberação ou outro.
+- Validações: a data deve estar dentro do período da atividade e não pode ser futura; "Concluída" exige 100%; redução do percentual exige justificativa; alerta quando o acumulado passa de 110% do planejado.
+
+### Indicadores
+
+As definições estão documentadas no topo de `core/indicators.py`.
+
+- **Planejado acumulado:** volume planejado distribuído linearmente pelos dias do período.
+- **Realizado acumulado:** soma dos apontamentos aprovados até a data.
+- **Aderência (%)** = Σ min(realizado; planejado) ÷ Σ planejado. O limite `min` impede que o excesso de uma atividade compense o déficit de outra.
+- **Cumprimento do volume (%)** = Σ realizado ÷ Σ planejado, sem limite (pode passar de 100%).
+- **Curva S:** volume acumulado planejado × realizado, desenhada em SVG, sem bibliotecas externas.
+
+### Indicadores de processo (janela de 7 dias)
+- Percentual de apontamentos registrados no próprio dia.
+- Tempo médio entre o registro e a validação.
+- Percentual de apontamentos devolvidos.
+- Pendências de validação com mais de 24 horas.
+- Atividades previstas para hoje sem apontamento.
+
+### Relatórios
+- Totais por categoria e por atividade.
+- Curva S e **Pareto das causas de desvio**.
+- Exportação em **CSV** dos apontamentos aprovados (perfil Planejamento), compatível com o Excel e protegida contra injeção de fórmulas.
+
+### Rastreabilidade
+- **Histórico de replanejamento:** toda alteração de início ou fim de uma atividade registra o período anterior, o novo, a justificativa (obrigatória), o usuário e a data e hora. Também disponível, em modo somente leitura, no Django Admin.
+- Atividades são **arquivadas**, não excluídas, e o histórico de apontamentos é preservado.
+- Não é possível replanejar de modo que apontamentos existentes fiquem fora do novo período.
+
+## Tecnologias
+
+- Python e Django 5.2
+- SQLite (desenvolvimento local)
+- HTML e CSS puros, sem frameworks de interface
+- Curva S e gráficos em SVG, sem dependências externas
+
+## Como executar
+
+Requisito: **Python 3.10 ou superior**. Comandos para Windows (PowerShell).
+
+```powershell
+git clone https://github.com/ramonemanuel270-ctrl/lavraplan.git
+cd lavraplan
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
+python manage.py migrate
+python manage.py setup_roles
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Se o PowerShell bloquear a ativação do ambiente virtual, rode antes `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
+
+No Linux ou macOS, ative o ambiente com `source .venv/bin/activate`.
+
+Acesse http://127.0.0.1:8000/ e entre com o superusuário.
+
+### Configuração inicial dos usuários
+
+1. Entre em http://127.0.0.1:8000/admin/ com o superusuário.
+2. Em **Users**, crie um usuário para o Planejamento e outro para a Operação.
+3. Em cada usuário, no campo **Groups**, selecione `Planejamento` ou `Operação` (os grupos são criados pelo `setup_roles`).
+4. Faça login em janelas separadas para testar cada perfil.
+
+### Teste rápido do fluxo
+
+1. Como Planejamento: **Planejamento → Nova atividade**, com datas que incluam hoje e um volume planejado.
+2. Como Operação: **Apontar hoje**, informe o volume e envie.
+3. Como Planejamento: **Atualizações → Analisar → Aprovar**.
+4. No **Dashboard**, veja o Gantt, a aderência, o cumprimento e a Curva S atualizados.
+
+### Testes automatizados
 
 ```powershell
 python manage.py test
 ```
 
-**Importante:** como há um campo novo (`Activity.is_active`), rode `python manage.py makemigrations core` e `python manage.py migrate` antes de usar. Os dados existentes são mantidos.
+### Variáveis de ambiente (opcionais)
 
-## Atualização sem perder os dados da Etapa 2
-
-1. Faça uma cópia de segurança do arquivo `db.sqlite3` (se existir).
-2. Extraia esta versão e copie os arquivos para a pasta do projeto que você já utiliza, substituindo os arquivos de código.
-3. **Não apague nem substitua** seu arquivo `db.sqlite3` nem a pasta `.venv`.
-4. Abra a pasta do projeto no VS Code e ative seu ambiente virtual.
-
-No PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python manage.py makemigrations core
-python manage.py migrate
-python manage.py setup_roles
-python manage.py runserver
-```
-
-Use `python` nos comandos acima. O launcher `py` é uma alternativa apenas se estiver instalado e reconhecido no seu Windows. Se `python` não for reconhecido, reinstale o Python marcando **Add Python to PATH** e reabra o VS Code.
-
-Acesse http://127.0.0.1:8000/ . O sistema solicitará login.
-
-## Configuração inicial dos usuários
-
-1. Se ainda não existir um administrador, execute `python manage.py createsuperuser`.
-2. Entre em http://127.0.0.1:8000/admin/ com o superusuário.
-3. Em **Users**, crie um usuário para a equipe de Planejamento e outro para a equipe de Operação.
-4. Em **Groups**, os grupos `Planejamento` e `Operação` já estarão disponíveis após `setup_roles`.
-5. Associe cada usuário ao grupo correspondente. Para os usuários comuns, não é necessário marcar `Staff status`.
-6. Salve e faça login em uma janela separada para testar cada perfil.
-
-## Fluxo de trabalho
-
-- **Planejamento:** cadastra, edita e exclui atividades; consulta todos os apontamentos; aprova ou devolve registros para ajuste.
-- **Operação:** consulta atividades e registra apontamentos diários com data, volume realizado, percentual, status e ocorrências.
-- **Integração:** apontamentos aprovados atualizam o volume realizado, percentual e status da atividade. Apontamentos pendentes ou devolvidos não alteram os indicadores operacionais.
-- **Usuário com os dois grupos:** pode registrar apontamentos e também analisá-los.
-
-## Regras e limites desta versão
-
-- A data do apontamento deve estar dentro do período planejado da atividade.
-- O volume realizado da atividade é recalculado pela soma dos apontamentos aprovados.
-- O percentual e o status da atividade passam a refletir o último apontamento aprovado. O planejamento deve validar esse critério com a equipe antes de usar dados reais.
-- A aderência é calculada por volume com distribuição linear do planejado; isso é uma simplificação. A mineradora pode usar outra metodologia (por exemplo, aderência geométrica ou por sequenciamento), que deve ser validada com a equipe.
-- Esta é uma versão de desenvolvimento local. Antes de disponibilizar em rede ou produção, é necessário configurar segurança, backups, HTTPS, política de acesso e validar os indicadores com a mineradora.
-
-## Tecnologias
-
-- Python e Django
-- SQLite para desenvolvimento local
-- HTML e CSS
+| Variável | Uso |
+|---|---|
+| `DJANGO_SECRET_KEY` | Chave secreta (obrigatória fora do desenvolvimento) |
+| `DJANGO_DEBUG` | `1` liga o modo de depuração; qualquer outro valor desliga |
+| `DJANGO_ALLOWED_HOSTS` | Hosts permitidos, separados por vírgula |
 
 ## Endereços
-- Histórico de replanejamento: `/planejamento/historico-replanejamento/`
 
-- Dashboard: `/`
-- Relatórios: `/relatorios/`
-- Planejamento: `/planejamento/`
-- Atualizações: `/atualizacoes/`
-- Administração: `/admin/`
+| Caminho | Tela |
+|---|---|
+| `/` | Dashboard (Gantt, indicadores e Curva S) |
+| `/planejamento/` | Lista e cadastro de atividades |
+| `/planejamento/historico-replanejamento/` | Histórico de replanejamento |
+| `/atualizacoes/` | Apontamentos e validação |
+| `/atualizacoes/hoje/` | Apontar hoje |
+| `/relatorios/` | Relatórios e exportação CSV |
+| `/admin/` | Administração |
+
+## Estrutura do projeto
+
+```
+config/      configurações do Django e rotas principais
+core/        aplicação: modelos, regras, indicadores, formulários, views e testes
+  indicators.py   fórmulas de aderência, cumprimento, Curva S e Pareto
+templates/   páginas HTML
+static/css/  estilos
+manage.py
+requirements.txt
+```
+
+## Limitações
+
+- O planejado é distribuído de forma **linear** pelos dias, o que é uma simplificação. A mineradora pode adotar outra metodologia de aderência, como a geométrica ou por sequenciamento, que deve ser validada com a equipe de planejamento.
+- O critério de avanço (último apontamento aprovado) deve ser validado com a equipe antes do uso com dados reais.
+- É uma versão de **desenvolvimento local**. Antes de disponibilizar em rede ou produção, são necessários: HTTPS, backups, política de acesso, configuração segura das variáveis de ambiente e validação dos indicadores com a mineradora.
+- Os dados são digitados pela Operação; não há integração com sistemas de despacho ou medição.
+
+## Contexto
+
+Projeto desenvolvido como trabalho de conclusão de curso (TCC), com foco no acompanhamento do plano semanal de lavra a partir das metas mensais.

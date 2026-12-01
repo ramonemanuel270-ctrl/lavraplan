@@ -1,4 +1,4 @@
-# MINA GANTT LIVRE — Etapa 6
+# LAVRAPLAN — Etapa 6
 
 Evolução da Etapa 3 (fluxo Planejamento ↔ Operação) para uso como base de TCC: indicadores com fórmula explícita, Gantt planejado × realizado por período, Curva S, relatórios com exportação CSV, arquivamento de atividades e testes automatizados.
 

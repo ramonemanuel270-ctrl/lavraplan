@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>Editar cadastro em tabela</h1><p>Altere vários campos direto na tabela e salve uma única vez. Só as linhas modificadas são gravadas.</p></div><a class="secondary-button" href="{% url 'activity_list' %}">← Voltar à lista</a></header>
+<form method="post">{% csrf_token %}{{ formset.management_form }}{% if formset.non_form_errors %}<div class="form-error">{{ formset.non_form_errors }}</div>{% endif %}
+<section class="panel"><div class="table-wrap"><table class="data-table quick-table"><thead><tr><th>Atividade</th><th>Categoria</th><th>Local</th><th>Responsável</th><th>Início</th><th>Fim</th><th>Volume (t)</th><th>Justificativa de mudança de datas</th></tr></thead><tbody>
+{% for form in formset %}<tr>{{ form.id }}<td>{{ form.name }}{{ form.name.errors }}</td><td>{{ form.category }}</td><td>{{ form.location }}</td><td>{{ form.responsible }}</td><td>{{ form.start_date }}{{ form.start_date.errors }}</td><td>{{ form.end_date }}{{ form.end_date.errors }}{{ form.non_field_errors }}</td><td>{{ form.planned_volume }}{{ form.planned_volume.errors }}</td><td>{{ form.reschedule_reason }}{{ form.reschedule_reason.errors }}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty-table">Nenhuma atividade ativa.</td></tr>{% endfor %}</tbody></table></div>
+<div class="form-actions" style="margin-top:16px"><button class="primary-button" type="submit">Salvar alterações</button></div></section></form>{% endblock %}

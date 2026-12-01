@@ -1,0 +1,9 @@
+{% load l10n %}{% localize off %}{% if c %}
+<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="scurve" role="img" aria-label="Curva S: volume acumulado planejado e realizado">
+{% for t in c.ticks %}<line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}" class="grid"/><text x="{{ c.left|add:'-6' }}" y="{{ t.y }}" dy="3" text-anchor="end" class="tick">{{ t.label }}</text>{% endfor %}
+<text x="{{ c.left }}" y="{{ c.H|add:'-10' }}" class="tick">{{ c.start|date:"d/m/Y" }}</text><text x="{{ c.right }}" y="{{ c.H|add:'-10' }}" text-anchor="end" class="tick">{{ c.end|date:"d/m/Y" }}</text>
+{% if c.ref_x %}<line x1="{{ c.ref_x }}" x2="{{ c.ref_x }}" y1="14" y2="{{ c.bottom }}" class="today"/>{% endif %}
+<polyline points="{{ c.planned_pts }}" class="line-plan"/><polyline points="{{ c.actual_pts }}" class="line-real"/>
+</svg>
+<div class="legend"><span><i class="dot planejada-bg"></i> Planejado acumulado (t)</span><span><i class="dot andamento-bg"></i> Realizado aprovado (t)</span><span>Linha tracejada = hoje</span></div>
+{% else %}<div class="empty-state"><b>Sem dados para a Curva S.</b><span>Cadastre atividades para visualizar o acumulado.</span></div>{% endif %}{% endlocalize %}

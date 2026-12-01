@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>{{ page_title }}</h1><p>Preencha os dados da atividade operacional</p></div><a class="secondary-button" href="{% url 'activity_list' %}">← Voltar</a></header>
+<section class="panel form-panel"><form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">
+{% for field in form %}<div class="field {% if field.name == 'notes' or field.name == 'reschedule_reason' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+</div><div class="form-actions"><a class="secondary-button" href="{% url 'activity_list' %}">Cancelar</a><button class="primary-button" type="submit">Salvar atividade</button></div></form></section>{% endblock %}

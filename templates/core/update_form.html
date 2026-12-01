@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>Registrar atualização diária</h1><p>Apontamento da execução pela equipe de operação</p></div><a class="secondary-button" href="{% url 'update_list' %}">← Voltar</a></header>
+<section class="panel form-panel"><div class="workflow-note"><b>Como funciona:</b> ao salvar, o apontamento ficará aguardando validação do planejamento. Os indicadores só serão atualizados após a aprovação.</div><div id="ctx" class="workflow-note ctx-box" hidden></div><form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">{% for field in form %}<div class="field {% if field.name == 'occurrence' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}</div><div class="form-actions"><a class="secondary-button" href="{% url 'update_list' %}">Cancelar</a><button class="primary-button" type="submit">Enviar para validação</button></div></form></section><script>
+(function(){
+var sel=document.getElementById('id_activity'),vol=document.getElementById('id_actual_volume'),prog=document.getElementById('id_progress'),box=document.getElementById('ctx'),tpl="{% url 'update_context' 0 %}",ctx=null;
+function f(n){return Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});}
+function sug(){if(!ctx||!ctx.planned_total)return null;var v=parseFloat(vol.value)||0;return Math.min(100,Math.round((ctx.approved_volume+v)/ctx.planned_total*100));}
+function draw(){if(!ctx){box.hidden=true;return;}var s=sug();box.hidden=false;
+box.innerHTML='<b>Contexto:</b> planejado total '+f(ctx.planned_total)+' t · média planejada/dia '+f(ctx.planned_day)+' t · já aprovado '+f(ctx.approved_volume)+' t · falta '+f(ctx.remaining)+' t · último % aprovado '+ctx.approved_progress+'%'+(s===null?'':'<br>Sugestão de conclusão com este volume: <b>'+s+'%</b> <button type="button" class="secondary-button" id="useSug">Usar sugestão</button>');
+var b=document.getElementById('useSug');if(b)b.onclick=function(){prog.value=sug();};}
+function load(){if(!sel.value){ctx=null;draw();return;}fetch(tpl.replace('/0/','/'+sel.value+'/')).then(function(r){return r.json();}).then(function(d){ctx=d;draw();}).catch(function(){ctx=null;draw();});}
+sel.addEventListener('change',load);vol.addEventListener('input',draw);if(sel.value)load();
+})();
+</script>{% endblock %}

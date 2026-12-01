@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>Apontar hoje</h1><p>Informe o volume de cada atividade em execução e envie tudo de uma vez. Linhas em branco são ignoradas.</p></div><a class="secondary-button" href="{% url 'update_list' %}">← Voltar</a></header>
+<section class="panel"><form method="get" class="filter-form"><label for="data">Data do apontamento</label><input type="date" id="data" name="data" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" onchange="this.form.submit()"></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="data" value="{{ day|date:'Y-m-d' }}">
+<div class="table-wrap"><table class="data-table quick-table today-table"><thead><tr><th>Atividade</th><th>Planejado/dia (t)</th><th>Aprovado / falta (t)</th><th>Volume do dia (t)</th><th>Conclusão (%)</th><th>Status</th><th>Causa do desvio</th><th>Observação</th></tr></thead><tbody>
+{% for r in rows %}<tr {% if r.error %}class="row-error"{% endif %}><td><b>{{ r.activity.name }}</b><small>{{ r.activity.location|default:"—" }} · último % aprovado: {{ r.activity.progress }}%</small>{% if r.error %}<small class="field-error">{{ r.error }}</small>{% endif %}</td><td>{{ r.planned_day|floatformat:1 }}</td><td>{{ r.approved|floatformat:1 }} / {{ r.remaining|floatformat:1 }}</td>
+{% if r.done %}<td colspan="5" class="muted">Já apontado nesta data.</td>{% else %}
+<td><input type="number" step="0.01" min="0" name="v-{{ r.activity.pk }}" value="{{ r.values.v }}"></td><td><input type="number" min="0" max="100" name="p-{{ r.activity.pk }}" value="{{ r.values.p }}" placeholder="auto"></td>
+<td><select name="s-{{ r.activity.pk }}"><option value="">Automático</option>{% for v, l in statuses %}<option value="{{ v }}" {% if r.values.s == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+<td><select name="c-{{ r.activity.pk }}"><option value="">—</option>{% for v, l in causes %}<option value="{{ v }}" {% if r.values.c == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+<td><input type="text" name="o-{{ r.activity.pk }}" value="{{ r.values.o }}" maxlength="300"></td>{% endif %}</tr>
+{% empty %}<tr><td colspan="8" class="empty-table">Nenhuma atividade em execução nesta data.</td></tr>{% endfor %}</tbody></table></div>
+<p class="demo-note">Se a conclusão ficar em branco, o sistema sugere (aprovado + volume do dia) ÷ planejado. Os apontamentos seguem para validação do planejamento.</p>
+<div class="form-actions" style="margin-top:16px"><button class="primary-button" type="submit">Enviar apontamentos</button></div></form></section>{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>Atualizar andamento</h1><p>Defina o % de conclusão e o status de várias atividades e salve uma única vez. Use os atalhos 0 · 25 · 50 · 75 · 100.</p></div><a class="secondary-button" href="{% url 'activity_list' %}">← Voltar à lista</a></header>
+<form method="post">{% csrf_token %}{{ formset.management_form }}
+<section class="panel"><div class="table-wrap"><table class="data-table quick-table progress-table"><thead><tr><th>Atividade</th><th>Período</th><th>Planejado (t)</th><th>Realizado aprovado (t)</th><th>Atalhos</th><th>Conclusão (%)</th><th>Status</th></tr></thead><tbody>
+{% for form in formset %}<tr>{{ form.id }}<td><b>{{ form.instance.name }}</b><small>{{ form.instance.get_category_display }} · {{ form.instance.location|default:"—" }}</small></td><td>{{ form.instance.start_date|date:"d/m" }} – {{ form.instance.end_date|date:"d/m/Y" }}</td><td>{{ form.instance.planned_volume|floatformat:1 }}</td><td>{{ form.instance.actual_volume|floatformat:1 }}</td>
+<td class="presets"><button type="button" onclick="setP(this,0)">0</button><button type="button" onclick="setP(this,25)">25</button><button type="button" onclick="setP(this,50)">50</button><button type="button" onclick="setP(this,75)">75</button><button type="button" onclick="setP(this,100)">100</button></td>
+<td>{{ form.progress }}{{ form.progress.errors }}{{ form.non_field_errors }}</td><td>{{ form.status }}{{ form.status.errors }}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty-table">Nenhuma atividade ativa.</td></tr>{% endfor %}</tbody></table></div>
+<p class="demo-note">O andamento lançado aqui vale até o próximo apontamento aprovado da Operação, que o sobrescreve. O volume realizado e a aderência continuam vindo apenas dos apontamentos aprovados.</p>
+<div class="form-actions" style="margin-top:16px"><button class="primary-button" type="submit">Salvar andamento</button></div></section></form>
+<script>function setP(btn,v){var tr=btn.closest('tr');var i=tr.querySelector('input[name$="-progress"]');i.value=v;var s=tr.querySelector('select[name$="-status"]');if(v===100)s.value='CONCLUIDA';else if(v>0&&s.value==='PLANEJADA')s.value='ANDAMENTO';}</script>{% endblock %}

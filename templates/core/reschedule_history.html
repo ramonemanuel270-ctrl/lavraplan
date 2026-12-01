@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<header class="topbar"><div><h1>Histórico de replanejamento</h1><p>Registro das alterações de início e término das atividades, com justificativa e responsável.</p></div><a class="secondary-button" href="{% url 'activity_list' %}">← Voltar ao planejamento</a></header>
+<section class="panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Data da alteração</th><th>Atividade</th><th>Período anterior</th><th>Novo período</th><th>Justificativa</th><th>Responsável</th></tr></thead><tbody>
+{% for item in logs %}<tr><td>{{ item.changed_at|date:"d/m/Y H:i" }}</td><td><b>{{ item.activity.name }}</b></td><td>{{ item.old_start_date|date:"d/m/Y" }} a {{ item.old_end_date|date:"d/m/Y" }}</td><td>{{ item.new_start_date|date:"d/m/Y" }} a {{ item.new_end_date|date:"d/m/Y" }}</td><td>{{ item.reason }}</td><td>{{ item.changed_by.get_full_name|default:item.changed_by.username }}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty-table">Ainda não há alterações de período registradas.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
